@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>Tabuada Divertida by João Lucas Mortari</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --primary:#4f46e5; --ok:#16a34a; --bad:#dc2626; --card:#fff; --ink:#111827;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif}
+    .wrap{max-width:920px;margin:0 auto;padding:24px}
+    .card{background:var(--card);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.07);padding:24px}
+    h1{margin:0 0 8px;font-size:clamp(22px,3.2vw,34px)}
+    p.lead{margin:0 0 16px;color:#4b5563}
+    .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .grid-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px;margin-top:8px}
+    .btn{border:0;border-radius:12px;padding:12px 16px;font-size:16px;cursor:pointer}
+    .btn-primary{background:var(--primary);color:#fff}
+    .btn-secondary{background:#e5e7eb}
+    .op-btn{background:#eef2ff;border:2px solid transparent;border-radius:12px;padding:10px 12px;font-size:18px;cursor:pointer}
+    .op-btn.active{outline:3px solid var(--primary)}
+    .num-btn{background:#eef2ff;border:2px solid transparent;border-radius:12px;padding:12px;font-size:20px;cursor:pointer;transition:.15s transform}
+    .num-btn:hover{transform:translateY(-2px)}
+    select,input[type='number'],input[type='text']{padding:10px;border:2px solid #d1d5db;border-radius:10px}
+    table{width:100%;border-collapse:collapse;margin-top:16px}
+    th,td{padding:10px 8px;text-align:center}
+    thead th{background:#f3f4f6}
+    tbody tr:nth-child(odd){background:#fafafa}
+    input.answer{width:100%;max-width:120px;padding:10px;border-radius:10px;border:2px solid #d1d5db;font-size:18px;text-align:center}
+    input.answer.correct{border-color:var(--ok);background:#ecfdf5}
+    input.answer.wrong{border-color:var(--bad);background:#fef2f2}
+    .feedback{font-weight:600}
+    .feedback.ok{color:var(--ok)}
+    .feedback.bad{color:var(--bad)}
+    .score{margin-top:16px;padding:12px 16px;border-radius:12px;background:#eef2ff;display:flex;flex-direction:column;gap:8px}
+    .progress{height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+    .progress>div{height:100%;width:0;background:var(--ok);transition:width .3s ease}
+    .hidden{display:none}
+    .tag{display:inline-block;background:#f3f4f6;padding:4px 8px;border-radius:999px;font-size:12px}
+    footer small{color:#6b7280}
+    .hint{font-size:13px;color:#6b7280}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Tabuada Divertida by João Lucas Mortari 🧮</h1>
+      <p class="lead">1) Escolha o <strong>tipo</strong> (adição ➕, subtração ➖, multiplicação ✖️ ou divisão ➗). 2) Escolha o <strong>número</strong>. 3) Responda e clique em <strong>Corrigir e dar nota</strong>.</p>
+      <div id="step-choose">
+        <div class="row" aria-label="Escolha o tipo de conta">
+          <button class="op-btn" data-op="add" title="Adição (somar)">➕ Adição</button>
+          <button class="op-btn" data-op="sub" title="Subtração (tirar)">➖ Subtração</button>
+          <button class="op-btn" data-op="mul" title="Multiplicação (vezes)">✖️ Multiplicação</button>
+          <button class="op-btn" data-op="div" title="Divisão (dividir)">➗ Divisão</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label for="qtd"><strong>Quantidade de perguntas</strong></label>
+          <select id="qtd" aria-label="Quantidade de perguntas">
+            <option value="10" selected>10 (1..10)</option>
+            <option value="12">12 (1..12)</option>
+            <option value="20">20 (1..20)</option>
+          </select>
+          <label><input type="checkbox" id="shuffle"> Embaralhar ordem</label>
+        </div>
+        <div style="margin-top:12px">
+          <div class="hint">Clique no número da tabuada:</div>
+          <div class="grid-buttons" id="btnGrid"></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="customN" type="number" min="1" max="50" placeholder="ou digite um número (1–50)" />
+          <button class="btn btn-primary" id="btnGenerate">Gerar exercícios</button>
+        </div>
+      </div>
+      <div id="step-quiz" class="hidden" aria-live="polite">
+        <div class="row">
+          <span class="tag" id="tagSelected"></span>
+          <button class="btn btn-secondary" id="btnChange" title="Trocar">← Trocar tipo/número</button>
+          <button class="btn btn-secondary" id="btnClear" title="Limpar respostas">Limpar respostas</button>
+        </div>
+        <table aria-label="Tabela de exercícios">
+          <thead>
+            <tr><th>#</th><th>Conta</th><th>Resposta</th><th>Resultado</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="row" style="justify-content:flex-end;margin-top:12px">
+          <button class="btn btn-primary" id="btnGrade">Corrigir e dar nota</button>
+        </div>
+        <div id="scoreBox" class="score hidden">
+          <div id="scoreText"></div>
+          <div class="progress"><div id="bar"></div></div>
+          <div id="tips"></div>
+        </div>
+      </div>
+    </div>
+    <footer style="text-align:center;margin-top:12px"><small>Dica: respostas em branco contam como erro. No celular, use o Enter para ir para a próxima.</small></footer>
+  </div>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').catch(console.error);
+      });
+    }
+  </script>
+  <script>
+    (function(){
+      const btnGrid = document.getElementById('btnGrid');
+      const stepChoose = document.getElementById('step-choose');
+      const stepQuiz = document.getElementById('step-quiz');
+      const tbody = document.getElementById('tbody');
+      const tagSelected = document.getElementById('tagSelected');
+      const btnChange = document.getElementById('btnChange');
+      const btnClear = document.getElementById('btnClear');
+      const btnGrade = document.getElementById('btnGrade');
+      const scoreBox = document.getElementById('scoreBox');
+      const scoreText = document.getElementById('scoreText');
+      const tips = document.getElementById('tips');
+      const bar = document.getElementById('bar');
+      const shuffle = document.getElementById('shuffle');
+      const qtdSel = document.getElementById('qtd');
+      const customN = document.getElementById('customN');
+      const btnGenerate = document.getElementById('btnGenerate');
+      const opButtons = Array.from(document.querySelectorAll('.op-btn'));
+
+      let selectedN = null;
+      let selectedOp = null;
+      let lines = [];
+
+      function markActiveOp(btn){
+        opButtons.forEach(function(b){ b.classList.remove('active'); });
+        btn.classList.add('active');
+      }
+      opButtons.forEach(function(btn){
+        btn.addEventListener('click',function(){
+          selectedOp = btn.getAttribute('data-op');
+          markActiveOp(btn);
+        });
+      });
+
+      function makeButtons(){
+        btnGrid.innerHTML = '';
+        for(var n=1;n<=20;n++){
+          var b = document.createElement('button');
+          b.className = 'num-btn';
+          b.textContent = n;
+          b.setAttribute('aria-label','Número '+n);
+          (function(num){
+            b.addEventListener('click',function(){ chooseN(num); });
+          })(n);
+          btnGrid.appendChild(b);
+        }
+      }
+
+      function chooseN(n){
+        selectedN = Number(n);
+        if(!selectedOp){
+          alert('Escolha o tipo: adição, subtração, multiplicação ou divisão.');
+          return;
+        }
+        generateQuiz();
+      }
+
+      function opSymbol(op){
+        if (op==='add') return '+';
+        if (op==='sub') return '-';
+        if (op==='mul') return '×';
+        return '÷';
+      }
+
+      function buildExerciseRow(idx, left, right, op, expected){
+        var id = 'row-' + idx;
+        var tr = document.createElement('tr');
+        tr.innerHTML = '' +
+          '<td>'+(idx+1)+'</td>' +
+          '<td><strong>'+left+' '+opSymbol(op)+' '+right+'</strong></td>' +
+          '<td><input class=\"answer\" id=\"'+id+'-input\" type=\"number\" inputmode=\"numeric\" aria-label=\"Resposta para '+left+' '+opSymbol(op)+' '+right+'\" /></td>' +
+          '<td class=\"feedback\" id=\"'+id+'-fb\">—</td>';
+        tbody.appendChild(tr);
+        return {id:id, left:left, right:right, op:op, expected:expected};
+      }
+
+      function generateQuiz(){
+        var q = Number(qtdSel.value);
+        stepChoose.classList.add('hidden');
+        stepQuiz.classList.remove('hidden');
+        tbody.innerHTML = '';
+        scoreBox.classList.add('hidden');
+        tips.innerHTML='';
+        lines = [];
+
+        var seq = Array.from({length:q}, function(_,i){ return i+1; });
+        if (shuffle.checked) seq.sort(function(){ return Math.random()-0.5; });
+
+        seq.forEach(function(a, idx){
+          var left, right, expected;
+          if (selectedOp==='add'){ left = a; right = selectedN; expected = left + right; }
+          else if (selectedOp==='sub'){ left = a + selectedN; right = selectedN; expected = a; }
+          else if (selectedOp==='mul'){ left = a; right = selectedN; expected = left * right; }
+          else { left = a * selectedN; right = selectedN; expected = a; } // div
+          var row = buildExerciseRow(idx, left, right, selectedOp, expected);
+          lines.push(row);
+        });
+
+        tagSelected.textContent = labelOp(selectedOp)+' • Número '+selectedN+' • '+q+' perguntas'+(shuffle.checked?' • ordem embaralhada':'');
+
+        var first = document.getElementById('row-0-input');
+        if (first) first.focus();
+      }
+
+      function labelOp(op){
+        if (op==='add') return '➕ Adição';
+        if (op==='sub') return '➖ Subtração';
+        if (op==='mul') return '✖️ Multiplicação';
+        return '➗ Divisão';
+      }
+
+      function clean(){
+        lines.forEach(function(row){
+          var input = document.getElementById(row.id+'-input');
+          var fb = document.getElementById(row.id+'-fb');
+          input.value = '';
+          input.classList.remove('correct','wrong');
+          fb.textContent = '—';
+          fb.className = 'feedback';
+        });
+        scoreBox.classList.add('hidden');
+        tips.innerHTML='';
+      }
+
+      function grade(){
+        var correct = 0;
+        var total = lines.length;
+        lines.forEach(function(row){
+          var expected = row.expected;
+          var input = document.getElementById(row.id+'-input');
+          var fb = document.getElementById(row.id+'-fb');
+          var raw = input.value.trim();
+          var val = Number(raw);
+          if (!raw){
+            input.classList.remove('correct');
+            input.classList.add('wrong');
+            fb.textContent = '✗ Resposta vazia';
+            fb.className = 'feedback bad';
+            return;
+          }
+          if (isFinite(val) && val === expected){
+            input.classList.remove('wrong');
+            input.classList.add('correct');
+            fb.textContent = '✓ Certo!';
+            fb.className = 'feedback ok';
+            correct++;
+          } else {
+            input.classList.remove('correct');
+            input.classList.add('wrong');
+            fb.textContent = '✗ Errou • certo: '+expected;
+            fb.className = 'feedback bad';
+          }
+        });
+        var nota = (10 * correct / total);
+        var pct = Math.round(100 * correct / total);
+        scoreBox.classList.remove('hidden');
+        scoreText.innerHTML = '<strong>Nota:</strong> '+nota.toFixed(1)+' / 10 • Acertos: '+correct+'/'+total+' ('+pct+'%) '+emojiFor(pct);
+        bar.style.width = pct + '%';
+        tips.innerHTML = feedbackMessage(pct);
+      }
+
+      function emojiFor(pct){
+        if (pct === 100) return '🌟';
+        if (pct >= 80) return '🎉';
+        if (pct >= 60) return '👍';
+        if (pct >= 40) return '💪';
+        return '✨ Vamos praticar!';
+      }
+
+      function feedbackMessage(pct){
+        if (pct === 100) return 'Perfeito! Você dominou. Tente outro tipo ou número!';
+        if (pct >= 80) return 'Excelente! Falta pouco para 100%.';
+        if (pct >= 60) return 'Muito bom! Revise os que errou e tente de novo.';
+        if (pct >= 40) return 'Boa tentativa! Vamos praticar mais um pouco.';
+        return 'Tudo bem! Clique em \"Limpar respostas\" e tente novamente com calma.';
+      }
+
+      btnChange.addEventListener('click',function(){
+        stepQuiz.classList.add('hidden');
+        stepChoose.classList.remove('hidden');
+        scoreBox.classList.add('hidden');
+        tips.innerHTML='';
+      });
+      btnClear.addEventListener('click', clean);
+      btnGrade.addEventListener('click', grade);
+      btnGenerate.addEventListener('click',function(){
+        var n = Number(customN.value);
+        if (!selectedOp){
+          alert('Escolha primeiro o tipo (adição, subtração, multiplicação ou divisão).');
+          return;
+        }
+        if (Number.isInteger(n) && n>=1 && n<=50) chooseN(n);
+        else alert('Digite um número entre 1 e 50.');
+      });
+
+      tbody.addEventListener('keydown',function(e){
+        if (e.key === 'Enter'){
+          var inputs = Array.from(tbody.querySelectorAll('input.answer'));
+          var i = inputs.indexOf(document.activeElement);
+          if (i>=0){
+            e.preventDefault();
+            var next = inputs[i+1] || inputs[0];
+            next.focus();
+            if (next.select) next.select();
+          }
+        }
+      });
+
+      makeButtons();
+    })();
+  </script>
+</body>
+</html>
